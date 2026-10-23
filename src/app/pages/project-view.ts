@@ -4,6 +4,7 @@ import { DriehoekEditor } from '../editors/driehoek-editor';
 import { HoekEditor } from '../editors/hoek-editor';
 import { MatenEditor } from '../editors/maten-editor';
 import { PlattegrondEditor } from '../editors/plattegrond-editor';
+import { BetonEditor } from '../editors/beton-editor';
 import { VormEditor } from '../editors/vorm-editor';
 import { outlineOf, outlineToDxf, planToDxf, projectToCsv, summarize, toJson } from '../model/export';
 import { computePlattegrond } from '../model/compute-plan';
@@ -18,7 +19,7 @@ import { safeFilename } from '../ui/transfer';
 
 @Component({
   selector: 'app-project-view',
-  imports: [HoekEditor, DriehoekEditor, VormEditor, DakEditor, MatenEditor, PlattegrondEditor, ExportPanel, GroupSelect],
+  imports: [HoekEditor, DriehoekEditor, VormEditor, DakEditor, MatenEditor, PlattegrondEditor, BetonEditor, ExportPanel, GroupSelect],
   template: `
     @if (project(); as p) {
       <div class="workspace" [class.workspace--item]="!!item()">
@@ -118,6 +119,9 @@ import { safeFilename } from '../ui/transfer';
               @case ('plattegrond') {
                 <app-plattegrond-editor [item]="it" (changed)="store.updateItem($event)" />
               }
+              @case ('beton') {
+                <app-beton-editor [item]="it" (changed)="store.updateItem($event)" />
+              }
             }
 
             <label class="field field--text notes" for="item-notes">
@@ -160,7 +164,7 @@ export class ProjectView {
   protected readonly item = this.store.currentItem;
   protected readonly labels = KIND_LABELS;
   protected readonly hints = KIND_HINTS;
-  protected readonly kinds: ItemKind[] = ['vorm', 'plattegrond', 'hoek', 'dak', 'driehoek', 'maten'];
+  protected readonly kinds: ItemKind[] = ['vorm', 'plattegrond', 'hoek', 'dak', 'beton', 'driehoek', 'maten'];
   protected readonly confirmProject = signal(false);
   protected readonly units: LengthUnit[] = ['m', 'cm', 'mm'];
   protected readonly confirmItem = signal<string | null>(null);
@@ -171,6 +175,7 @@ export class ProjectView {
     if (rows[0][0] === 'Status') return 'Nog niet compleet';
     if (item.kind === 'maten') return `${rows.length} maten`;
     if (item.kind === 'plattegrond') return rows[0][1];
+    if (item.kind === 'beton') return `${rows[0][1]} beton`;
     if (item.kind === 'dak') {
       // Pitches of all slopes, e.g. "40,00° / 25,00°".
       return rows.filter((r) => r[0].startsWith('Helling')).map((r) => r[1].split(' (')[0]).join(' / ');

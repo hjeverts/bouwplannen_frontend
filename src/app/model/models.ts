@@ -3,7 +3,7 @@
  * and nothing is lost to rounding. Results are always recomputed from these values.
  */
 
-export type ItemKind = 'hoek' | 'driehoek' | 'vorm' | 'dak' | 'maten' | 'plattegrond';
+export type ItemKind = 'hoek' | 'driehoek' | 'vorm' | 'dak' | 'maten' | 'plattegrond' | 'beton';
 
 interface BaseItem {
   id: string;
@@ -165,6 +165,37 @@ export interface MaatEntry {
 export interface MatenItem extends BaseItem {
   kind: 'maten';
   entries: MaatEntry[];
+}
+
+/** A piece of concrete: a block (strip foundation, footing, slab) or a round one (in a tube or a bored hole). */
+export interface BetonPart {
+  label: string;
+  shape: 'blok' | 'rond';
+  /** Block: length × width; round: diameter in `width`. Depth = height or thickness. */
+  length: string;
+  width: string;
+  depth: string;
+  count: string;
+}
+
+/** Concrete mixed on site: the parts, the mix and how it is mixed. */
+export interface BetonItem extends BaseItem {
+  kind: 'beton';
+  parts: BetonPart[];
+  /** A preset key, or 'eigen' with the parts by volume below. */
+  mix: string;
+  cement: string;
+  sand: string;
+  gravel: string;
+  /** Water–cement ratio, extra in % and concrete per mixer load in litres; empty = the default. */
+  wc: string;
+  waste: string;
+  batch: string;
+  bag: string;
+}
+
+export function emptyBetonPart(label = ''): BetonPart {
+  return { label, shape: 'blok', length: '', width: '', depth: '', count: '1' };
 }
 
 /** A chosen material: type ('' = not chosen) and colour ('#rrggbb'; '' = the material's own colour). */
@@ -405,7 +436,7 @@ export function emptyAfdak(): AfdakEntry {
   };
 }
 
-export type Item = HoekItem | DriehoekItem | VormItem | DakItem | MatenItem | PlattegrondItem;
+export type Item = HoekItem | DriehoekItem | VormItem | DakItem | MatenItem | PlattegrondItem | BetonItem;
 
 /**
  * Items as stored, brought up to date: an afdak used to be an item of its own ('afdak'); it is now
@@ -450,6 +481,7 @@ export const KIND_LABELS: Record<ItemKind, string> = {
   dak: 'Dak & spant',
   maten: 'Losse maten',
   plattegrond: 'Plattegrond',
+  beton: 'Beton',
 };
 
 export const KIND_HINTS: Record<ItemKind, string> = {
@@ -459,6 +491,7 @@ export const KIND_HINTS: Record<ItemKind, string> = {
   dak: 'Dakhelling, spoorlengte en gevelvlak',
   maten: 'Lijst met gemeten maten en labels',
   plattegrond: 'Ruimtes samenvoegen tot een verdieping, met muren, buitenmaat, kap en aanzichten',
+  beton: 'Fundering, poeren of vloer: volume, cement, zand, grind en water',
 };
 
 export function newId(): string {
@@ -512,6 +545,8 @@ export function createItem(kind: ItemKind, name?: string): Item {
         gableOverhang: '',
         length: '',
       };
+    case 'beton':
+      return { ...base, kind, parts: [emptyBetonPart('Poeren')], mix: 'fundering', cement: '', sand: '', gravel: '', wc: '', waste: '', batch: '', bag: '' };
     case 'maten':
       return { ...base, kind, entries: [{ label: '', value: '' }] };
     case 'plattegrond':

@@ -1,6 +1,6 @@
 import { Point, RoofSide } from '../geometry/geometry';
 import { formatAngle, formatArea, formatLength, formatMm, formatPercent, formatVolume } from '../geometry/units';
-import { computeDak, computeDriehoek, computeHoek, computeMaten, computeVorm } from './compute';
+import { computeDak, computeDriehoek, computeHoek, computeBeton, computeMaten, computeVorm } from './compute';
 import { computePlattegrond } from './compute-plan';
 import { Item, KIND_LABELS, migrateProject, Project } from './models';
 
@@ -52,6 +52,8 @@ function csvCell(v: string): string {
 }
 
 /** Human-readable key results of an item, as label/value pairs. */
+const nl = (n: number) => String(Math.round(n * 100) / 100).replace('.', ',');
+
 export function summarize(item: Item, items: Item[] = []): [string, string][] {
   switch (item.kind) {
     case 'hoek': {
@@ -152,6 +154,25 @@ export function summarize(item: Item, items: Item[] = []): [string, string][] {
           bu.lines.forEach((l, i) => out.push([`${pt.label}: ${l.name.toLowerCase()}`, formatLength(pt.z[i])]));
         }
       }
+      return out;
+    }
+    case 'beton': {
+      const r = computeBeton(item);
+      if (r.status !== 'ok') return [['Status', r.message]];
+      const { result: c, mix, parts } = r.value;
+      const kg = (v: number) => `${Math.round(v)} kg`;
+      const out: [string, string][] = [['Beton nodig', formatVolume(c.volume)]];
+      item.parts.forEach((p, i) => {
+        if (parts[i] !== null) out.push([`${p.label || `Deel ${i + 1}`}`, formatVolume(parts[i]!, 3)]);
+      });
+      out.push(
+        ['Mengsel', `${mix.label}: ${[mix.cement, mix.sand, mix.gravel].map(nl).join(' : ')} (cement : zand : grind), water-cementfactor ${nl(mix.wc)}`],
+        ['Cement', `${kg(c.cement.kg)} = ${c.cement.bags} zakken`],
+        ['Zand', `${kg(c.sand.kg)} (${formatVolume(c.sand.volume)} los)`],
+        ['Grind', `${kg(c.gravel.kg)} (${formatVolume(c.gravel.volume)} los)`],
+        ['Water', `${Math.round(c.water)} liter`],
+        ['Betonmortel bestellen', formatVolume(c.order)],
+      );
       return out;
     }
     case 'maten': {

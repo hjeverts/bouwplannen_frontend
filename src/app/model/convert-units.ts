@@ -78,6 +78,8 @@ export function convertItem(item: Item, from: LengthUnit, to: LengthUnit): Item 
         },
         length: c(item.length)!,
       };
+    case 'beton':
+      return { ...item, parts: item.parts.map((pt) => ({ ...pt, length: c(pt.length)!, width: c(pt.width)!, depth: c(pt.depth)! })) };
     case 'maten':
       return { ...item, entries: item.entries.map((e) => ({ ...e, value: c(e.value)! })) };
     case 'plattegrond':

@@ -16,8 +16,9 @@ import { analyzeRoom, OpeningInput, RoomResult } from '../geometry/room';
 import { BuildupResult, BuildupSpec, computeBuildup } from '../geometry/buildup';
 import { AfdakOutcome, computeAfdakEntry } from './compute-afdak';
 import { computeTiles, TileResult } from '../geometry/tiles';
+import { concreteNeeds, ConcreteResult, MIX_PRESETS, partVolume } from '../geometry/concrete';
 import { parseAngle, parseLength } from '../geometry/units';
-import { BuildupEntry, DakItem, emptyAfdak, TileEntry, DriehoekItem, HoekItem, MatenItem, VormItem } from './models';
+import { BetonItem, BuildupEntry, DakItem, emptyAfdak, TileEntry, DriehoekItem, HoekItem, MatenItem, VormItem } from './models';
 
 /**
  * Outcome of computing an item:
@@ -427,4 +428,61 @@ export function computeMaten(item: MatenItem): Outcome<MatenResult> {
     const values = item.entries.map((e, i) => len(e.value, e.label || `Maat ${i + 1}`));
     return { status: 'ok', value: { values, total: values.reduce<number>((s, v) => s + (v ?? 0), 0) } };
   });
+}
+
+export interface BetonResult {
+  /** Volume of every part (null when not complete), and the concrete needed. */
+  parts: (number | null)[];
+  mix: { cement: number; sand: number; gravel: number; wc: number; label: string };
+  result: ConcreteResult;
+}
+
+/** A number as typed ("2,5"), or the fallback when empty. */
+function numberOf(text: string | undefined, label: string, fallback: number): number {
+  const t = (text ?? '').trim();
+  if (!t) return fallback;
+  const v = Number(t.replace(',', '.'));
+  if (!Number.isFinite(v) || v < 0) throw new InputError(`${label}: "${t}" is geen getal.`);
+  return v;
+}
+
+export function computeBeton(item: BetonItem): Outcome<BetonResult> {
+  try {
+    const parts = item.parts.map((p, i) => {
+      const name = p.label || `Deel ${i + 1}`;
+      const round = p.shape === 'rond';
+      const l = round ? 1 : len(p.length, `${name}: lengte`);
+      const w = len(p.width, `${name}: ${round ? 'diameter' : 'breedte'}`);
+      const d = len(p.depth, `${name}: ${round ? 'diepte' : 'hoogte'}`);
+      const n = numberOf(p.count, `${name}: aantal`, 1);
+      if (l === null || w === null || d === null) return null;
+      return partVolume({ shape: round ? 'rond' : 'blok', length: l, width: w, depth: d, count: n });
+    });
+    const done = parts.filter((v): v is number => v !== null);
+    if (!done.length) return incomplete('Vul van minstens één deel de maten in.');
+    const preset = MIX_PRESETS.find((m) => m.key === item.mix);
+    const mix = preset
+      ? { cement: preset.cement, sand: preset.sand, gravel: preset.gravel, wc: numberOf(item.wc, 'Water-cementfactor', preset.wc), label: preset.label }
+      : {
+          cement: numberOf(item.cement, 'Delen cement', 1),
+          sand: numberOf(item.sand, 'Delen zand', 2),
+          gravel: numberOf(item.gravel, 'Delen grind', 3),
+          wc: numberOf(item.wc, 'Water-cementfactor', 0.5),
+          label: 'Eigen verhouding',
+        };
+    const result = concreteNeeds(
+      done.reduce((a, b) => a + b, 0),
+      {
+        ...mix,
+        waste: numberOf(item.waste, 'Extra', 10) / 100,
+        batch: numberOf(item.batch, 'Beton per molen', 80) / 1000 || 0.08,
+        bag: numberOf(item.bag, 'Zak cement', 25) || 25,
+      },
+    );
+    if (done.length < parts.length) result.warnings.unshift(`${parts.length - done.length} van de ${parts.length} delen zijn nog niet compleet en tellen niet mee.`);
+    return { status: 'ok', value: { parts, mix, result } };
+  } catch (e) {
+    if (e instanceof InputError || e instanceof RangeError) return error(e.message);
+    throw e;
+  }
 }

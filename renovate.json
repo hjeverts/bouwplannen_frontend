@@ -2,7 +2,8 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
     "config:recommended",
-    ":dependencyDashboard"
+    ":dependencyDashboard",
+    "helpers:pinGitHubActionDigests"
   ],
   "timezone": "Europe/Amsterdam",
   "schedule": [
@@ -35,6 +36,7 @@
       "description": "Node majors (Docker image, workflow, npm) are upgraded together, by hand.",
       "matchPackageNames": [
         "node",
+        "actions/node-versions",
         "npm"
       ],
       "matchUpdateTypes": [
